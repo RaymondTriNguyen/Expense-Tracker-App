@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getRecentTransactions, toCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
+import { TABLES } from "@/lib/supabase/tables";
 import type { Category, Deposit, Expense, Transaction } from "@/lib/types";
 
 export type MoneyDataResult = {
@@ -55,11 +56,11 @@ export async function getMoneyData(): Promise<MoneyDataResult> {
 
   const [depositsRes, expensesRes] = await Promise.all([
     supabase
-      .from("deposits")
+      .from(TABLES.wallets)
       .select("id, amount, note, created_at")
       .order("created_at", { ascending: false }),
     supabase
-      .from("expenses")
+      .from(TABLES.expenses)
       .select("id, amount, place, category, date, created_at")
       .order("created_at", { ascending: false }),
   ]);

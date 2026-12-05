@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseAmount } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
+import { TABLES } from "@/lib/supabase/tables";
 import { CATEGORIES, type Category } from "@/lib/types";
 
 export type ActionResult = {
@@ -28,7 +29,7 @@ export async function addDepositAction(input: {
     return { error: "Enter an amount greater than 0." };
   }
 
-  const { error } = await supabase.from("deposits").insert({
+  const { error } = await supabase.from(TABLES.wallets).insert({
     user_id: user.id,
     amount: validAmount,
     note: input.note.trim(),
@@ -75,7 +76,7 @@ export async function addExpenseAction(input: {
     return { error: "Choose a date." };
   }
 
-  const { error } = await supabase.from("expenses").insert({
+  const { error } = await supabase.from(TABLES.expenses).insert({
     user_id: user.id,
     amount: validAmount,
     place,
@@ -106,7 +107,7 @@ export async function deleteExpenseAction(id: string): Promise<ActionResult> {
   }
 
   const { error } = await supabase
-    .from("expenses")
+    .from(TABLES.expenses)
     .delete()
     .eq("id", id)
     .eq("user_id", user.id);
