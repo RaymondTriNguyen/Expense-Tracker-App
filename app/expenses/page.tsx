@@ -4,8 +4,14 @@ import { PageLoading } from "@/components/PageLoading";
 import { getMoneyData } from "@/lib/money-data";
 
 async function ExpensesView() {
-  const { expenses, setupError } = await getMoneyData();
-  return <ExpensesClient expenses={expenses} setupError={setupError} />;
+  const { expenses, balance, setupError } = await getMoneyData();
+  return (
+    <ExpensesClient
+      expenses={expenses}
+      balance={balance}
+      setupError={setupError}
+    />
+  );
 }
 
 export default function ExpensesPage() {

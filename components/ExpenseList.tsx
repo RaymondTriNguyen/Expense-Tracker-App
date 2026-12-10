@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AlertBanner } from "@/components/AlertBanner";
 import { formatDisplayDate, formatMoney } from "@/lib/money";
 import type { Expense } from "@/lib/types";
 
@@ -39,11 +40,10 @@ export function ExpenseList({ expenses, onDelete }: ExpenseListProps) {
 
   return (
     <div className="space-y-3">
-      {error ? (
-        <p role="alert" className="text-sm text-rose-700">
-          {error}
-        </p>
-      ) : null}
+      <AlertBanner
+        title="Could not delete expense"
+        messages={error ? [error] : []}
+      />
       <ul className="divide-y divide-zinc-100">
         {newestFirst.map((expense) => {
           const isDeleting = deletingId === expense.id;

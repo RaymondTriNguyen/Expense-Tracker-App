@@ -2,40 +2,56 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AlertBanner, fieldInputClass } from "@/components/AlertBanner";
 import { createClient } from "@/lib/supabase/client";
 
 type AuthMode = "signin" | "signup";
+
+type FieldErrors = {
+  email?: string;
+  password?: string;
+};
 
 export function AuthForm() {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
 
   function switchMode(nextMode: AuthMode) {
     setMode(nextMode);
-    setError("");
+    setFieldErrors({});
+    setServerError("");
     setNotice("");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
+    setServerError("");
     setNotice("");
 
+    const nextErrors: FieldErrors = {};
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
-      setError("Enter your email address.");
-      return;
+      nextErrors.email = "Enter your email address.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = "Enter a valid email address.";
     }
+
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      nextErrors.password = "Password must be at least 6 characters.";
+    }
+
+    if (nextErrors.email || nextErrors.password) {
+      setFieldErrors(nextErrors);
       return;
     }
 
+    setFieldErrors({});
     setPending(true);
     const supabase = createClient();
 
@@ -46,7 +62,7 @@ export function AuthForm() {
       });
 
       if (signInError) {
-        setError(signInError.message);
+        setServerError(signInError.message);
         setPending(false);
         return;
       }
@@ -65,7 +81,7 @@ export function AuthForm() {
     });
 
     if (signUpError) {
-      setError(signUpError.message);
+      setServerError(signUpError.message);
       setPending(false);
       return;
     }
@@ -83,6 +99,11 @@ export function AuthForm() {
   }
 
   const isSignIn = mode === "signin";
+  const bannerMessages = [
+    ...(fieldErrors.email ? [fieldErrors.email] : []),
+    ...(fieldErrors.password ? [fieldErrors.password] : []),
+    ...(serverError ? [serverError] : []),
+  ];
 
   return (
     <div className="space-y-5">
@@ -119,6 +140,25 @@ export function AuthForm() {
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <AlertBanner
+          title={
+            serverError && !fieldErrors.email && !fieldErrors.password
+              ? isSignIn
+                ? "Sign-in failed"
+                : "Could not create account"
+              : undefined
+          }
+          messages={bannerMessages}
+        />
+
+        {notice ? (
+          <AlertBanner
+            tone="success"
+            title="Check your email"
+            messages={[notice]}
+          />
+        ) : null}
+
         <label className="block">
           <span className="mb-1 block text-sm font-medium text-zinc-600">
             Email
@@ -127,11 +167,23 @@ export function AuthForm() {
             type="email"
             autoComplete="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (fieldErrors.email) {
+                setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }
+              if (serverError) setServerError("");
+            }}
             placeholder="you@example.com"
             disabled={pending}
-            className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-zinc-800 outline-none focus:border-zinc-400 disabled:opacity-60"
+            aria-invalid={Boolean(fieldErrors.email)}
+            className={fieldInputClass(Boolean(fieldErrors.email))}
           />
+          {fieldErrors.email ? (
+            <span className="mt-1 block text-xs font-medium text-rose-700">
+              {fieldErrors.email}
+            </span>
+          ) : null}
         </label>
 
         <label className="block">
@@ -142,24 +194,24 @@ export function AuthForm() {
             type="password"
             autoComplete={isSignIn ? "current-password" : "new-password"}
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              if (fieldErrors.password) {
+                setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }
+              if (serverError) setServerError("");
+            }}
             placeholder="At least 6 characters"
             disabled={pending}
-            className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-zinc-800 outline-none focus:border-zinc-400 disabled:opacity-60"
+            aria-invalid={Boolean(fieldErrors.password)}
+            className={fieldInputClass(Boolean(fieldErrors.password))}
           />
+          {fieldErrors.password ? (
+            <span className="mt-1 block text-xs font-medium text-rose-700">
+              {fieldErrors.password}
+            </span>
+          ) : null}
         </label>
-
-        {error ? (
-          <p role="alert" className="text-sm text-rose-700">
-            {error}
-          </p>
-        ) : null}
-
-        {notice ? (
-          <p role="status" className="text-sm text-emerald-700">
-            {notice}
-          </p>
-        ) : null}
 
         <button
           type="submit"

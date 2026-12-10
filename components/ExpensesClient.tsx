@@ -12,10 +12,15 @@ import type { Expense } from "@/lib/types";
 
 type ExpensesClientProps = {
   expenses: Expense[];
+  balance: number;
   setupError: string | null;
 };
 
-export function ExpensesClient({ expenses, setupError }: ExpensesClientProps) {
+export function ExpensesClient({
+  expenses,
+  balance,
+  setupError,
+}: ExpensesClientProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
@@ -50,6 +55,7 @@ export function ExpensesClient({ expenses, setupError }: ExpensesClientProps) {
 
       <Modal title="New expense" open={open} onClose={() => setOpen(false)}>
         <ExpenseForm
+          balance={balance}
           onCancel={() => setOpen(false)}
           onAdd={async (input) => {
             const result = await addExpenseAction(input);

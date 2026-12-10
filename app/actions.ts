@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseAmount } from "@/lib/money";
+import {
+  calculateBalanceCents,
+  getExpenseBalanceError,
+  parseAmount,
+} from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { TABLES } from "@/lib/supabase/tables";
 import { CATEGORIES, type Category } from "@/lib/types";
@@ -74,6 +78,29 @@ export async function addExpenseAction(input: {
 
   if (!input.date) {
     return { error: "Choose a date." };
+  }
+
+  const [walletsRes, expensesRes] = await Promise.all([
+    supabase.from(TABLES.wallets).select("amount"),
+    supabase.from(TABLES.expenses).select("amount"),
+  ]);
+
+  if (walletsRes.error || expensesRes.error) {
+    return {
+      error:
+        walletsRes.error?.message ??
+        expensesRes.error?.message ??
+        "Could not verify wallet balance.",
+    };
+  }
+
+  const balanceCents = calculateBalanceCents(
+    (walletsRes.data ?? []).map((row) => ({ amount: Number(row.amount) })),
+    (expensesRes.data ?? []).map((row) => ({ amount: Number(row.amount) })),
+  );
+  const balanceError = getExpenseBalanceError(validAmount, balanceCents / 100);
+  if (balanceError) {
+    return { error: balanceError };
   }
 
   const { error } = await supabase.from(TABLES.expenses).insert({

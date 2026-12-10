@@ -16,6 +16,35 @@ export function sumAmounts(items: { amount: number }[]): number {
   return totalCents / 100;
 }
 
+export function calculateBalanceCents(
+  deposits: { amount: number }[],
+  expenses: { amount: number }[],
+): number {
+  const totalAddedCents = deposits.reduce(
+    (sum, item) => sum + toCents(item.amount),
+    0,
+  );
+  const totalSpentCents = expenses.reduce(
+    (sum, item) => sum + toCents(item.amount),
+    0,
+  );
+  return totalAddedCents - totalSpentCents;
+}
+
+export function getExpenseBalanceError(
+  amount: number,
+  balance: number,
+): string | null {
+  const balanceCents = toCents(balance);
+  if (toCents(amount) <= balanceCents) {
+    return null;
+  }
+  if (balanceCents <= 0) {
+    return `Your wallet balance is ${formatMoney(balance)}. Add money before logging an expense.`;
+  }
+  return `Amount cannot exceed your wallet balance (${formatMoney(balance)}).`;
+}
+
 export function todayLocal(): string {
   return toLocalDateString(new Date());
 }

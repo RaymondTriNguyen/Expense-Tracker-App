@@ -1,10 +1,17 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { AlertBanner, fieldInputClass } from "@/components/AlertBanner";
 import { CATEGORIES, type Category } from "@/lib/types";
-import { parseAmount, todayLocal } from "@/lib/money";
+import {
+  formatMoney,
+  getExpenseBalanceError,
+  parseAmount,
+  todayLocal,
+} from "@/lib/money";
 
 type ExpenseFormProps = {
+  balance: number;
   onAdd: (input: {
     amount: number;
     place: string;
@@ -14,31 +21,56 @@ type ExpenseFormProps = {
   onCancel: () => void;
 };
 
-export function ExpenseForm({ onAdd, onCancel }: ExpenseFormProps) {
+type FieldErrors = {
+  amount?: string;
+  place?: string;
+  date?: string;
+};
+
+export function ExpenseForm({ balance, onAdd, onCancel }: ExpenseFormProps) {
   const [amount, setAmount] = useState("");
   const [place, setPlace] = useState("");
   const [category, setCategory] = useState<Category>("Food");
   const [date, setDate] = useState(todayLocal);
-  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState("");
   const [pending, setPending] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setServerError("");
+
+    const nextErrors: FieldErrors = {};
     const parsed = parseAmount(amount);
+
     if (parsed === null) {
-      setError("Enter an amount greater than 0.");
-      return;
+      nextErrors.amount = "Enter an amount greater than $0.00.";
+    } else {
+      const balanceError = getExpenseBalanceError(parsed, balance);
+      if (balanceError) {
+        nextErrors.amount = balanceError;
+      }
     }
+
     if (!place.trim()) {
-      setError("Enter where you spent it.");
-      return;
+      nextErrors.place = "Enter where you spent it.";
     }
+
     if (!date) {
-      setError("Choose a date.");
+      nextErrors.date = "Choose a date.";
+    }
+
+    if (
+      nextErrors.amount ||
+      nextErrors.place ||
+      nextErrors.date ||
+      parsed === null
+    ) {
+      setFieldErrors(nextErrors);
       return;
     }
 
-    setError("");
+    setFieldErrors({});
     setPending(true);
     const result = await onAdd({
       amount: parsed,
@@ -49,7 +81,7 @@ export function ExpenseForm({ onAdd, onCancel }: ExpenseFormProps) {
     setPending(false);
 
     if (result.error) {
-      setError(result.error);
+      setServerError(result.error);
       return;
     }
 
@@ -59,40 +91,111 @@ export function ExpenseForm({ onAdd, onCancel }: ExpenseFormProps) {
     setDate(todayLocal());
   }
 
+  const bannerMessages = [
+    ...(fieldErrors.amount ? [fieldErrors.amount] : []),
+    ...(fieldErrors.place ? [fieldErrors.place] : []),
+    ...(fieldErrors.date ? [fieldErrors.date] : []),
+    ...(serverError ? [serverError] : []),
+  ];
+
+  const hasEmptyBalance = balance <= 0;
+
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      {bannerMessages.length > 0 ? (
+        <AlertBanner
+          title={
+            serverError &&
+            !fieldErrors.amount &&
+            !fieldErrors.place &&
+            !fieldErrors.date
+              ? "Could not save expense"
+              : undefined
+          }
+          messages={bannerMessages}
+        />
+      ) : hasEmptyBalance ? (
+        <AlertBanner
+          tone="warning"
+          title="No available wallet balance"
+          messages={[
+            `Your wallet balance is ${formatMoney(balance)}. Add money in Wallet before logging an expense.`,
+          ]}
+        />
+      ) : null}
+
       <label className="block">
-        <span className="mb-1 block text-sm font-medium text-zinc-600">Amount</span>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="text-sm font-medium text-zinc-600">Amount</span>
+          <span
+            className={`text-xs font-medium ${
+              hasEmptyBalance ? "text-rose-700" : "text-zinc-500"
+            }`}
+          >
+            Available: {formatMoney(balance)}
+          </span>
+        </div>
         <input
           type="number"
           inputMode="decimal"
           min="0"
+          max={balance > 0 ? balance.toFixed(2) : "0"}
           step="0.01"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onChange={(event) => {
+            setAmount(event.target.value);
+            if (fieldErrors.amount) {
+              setFieldErrors((prev) => ({ ...prev, amount: undefined }));
+            }
+            if (serverError) setServerError("");
+          }}
           placeholder="12.50"
           disabled={pending}
-          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-zinc-800 outline-none focus:border-zinc-400 disabled:opacity-60"
+          aria-invalid={Boolean(fieldErrors.amount)}
+          className={fieldInputClass(Boolean(fieldErrors.amount))}
         />
+        {fieldErrors.amount ? (
+          <span className="mt-1 block text-xs font-medium text-rose-700">
+            {fieldErrors.amount}
+          </span>
+        ) : null}
       </label>
+
       <label className="block">
-        <span className="mb-1 block text-sm font-medium text-zinc-600">Where you spent it</span>
+        <span className="mb-1 block text-sm font-medium text-zinc-600">
+          Where you spent it
+        </span>
         <input
           type="text"
           value={place}
-          onChange={(event) => setPlace(event.target.value)}
+          onChange={(event) => {
+            setPlace(event.target.value);
+            if (fieldErrors.place) {
+              setFieldErrors((prev) => ({ ...prev, place: undefined }));
+            }
+            if (serverError) setServerError("");
+          }}
           placeholder="Cafe, Target..."
           disabled={pending}
-          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-zinc-800 outline-none focus:border-zinc-400 disabled:opacity-60"
+          aria-invalid={Boolean(fieldErrors.place)}
+          className={fieldInputClass(Boolean(fieldErrors.place))}
         />
+        {fieldErrors.place ? (
+          <span className="mt-1 block text-xs font-medium text-rose-700">
+            {fieldErrors.place}
+          </span>
+        ) : null}
       </label>
+
       <label className="block">
-        <span className="mb-1 block text-sm font-medium text-zinc-600">Category</span>
+        <span className="mb-1 block text-sm font-medium text-zinc-600">
+          Category
+        </span>
         <select
           value={category}
           onChange={(event) => setCategory(event.target.value as Category)}
           disabled={pending}
-          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-zinc-800 outline-none focus:border-zinc-400 disabled:opacity-60"
+          className={fieldInputClass(false)}
         >
           {CATEGORIES.map((item) => (
             <option key={item} value={item}>
@@ -101,21 +204,32 @@ export function ExpenseForm({ onAdd, onCancel }: ExpenseFormProps) {
           ))}
         </select>
       </label>
+
       <label className="block">
-        <span className="mb-1 block text-sm font-medium text-zinc-600">Date</span>
+        <span className="mb-1 block text-sm font-medium text-zinc-600">
+          Date
+        </span>
         <input
           type="date"
           value={date}
-          onChange={(event) => setDate(event.target.value)}
+          onChange={(event) => {
+            setDate(event.target.value);
+            if (fieldErrors.date) {
+              setFieldErrors((prev) => ({ ...prev, date: undefined }));
+            }
+            if (serverError) setServerError("");
+          }}
           disabled={pending}
-          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-zinc-800 outline-none focus:border-zinc-400 disabled:opacity-60"
+          aria-invalid={Boolean(fieldErrors.date)}
+          className={fieldInputClass(Boolean(fieldErrors.date))}
         />
+        {fieldErrors.date ? (
+          <span className="mt-1 block text-xs font-medium text-rose-700">
+            {fieldErrors.date}
+          </span>
+        ) : null}
       </label>
-      {error ? (
-        <p role="alert" className="text-sm text-rose-700">
-          {error}
-        </p>
-      ) : null}
+
       <div className="flex gap-2 pt-1">
         <button
           type="button"
