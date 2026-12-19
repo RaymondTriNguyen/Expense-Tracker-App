@@ -2,12 +2,18 @@ import { redirect } from "next/navigation";
 import { getRecentTransactions, toCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { TABLES } from "@/lib/supabase/tables";
-import type { Category, Deposit, Expense, Transaction } from "@/lib/types";
+import type {
+  CategoryBudget,
+  Deposit,
+  Expense,
+  Transaction,
+} from "@/lib/types";
 
 export type MoneyDataResult = {
   userEmail: string;
   deposits: Deposit[];
   expenses: Expense[];
+  budgets: CategoryBudget[];
   totalAdded: number;
   totalSpent: number;
   balance: number;
@@ -26,9 +32,14 @@ type ExpenseRow = {
   id: string;
   amount: number | string;
   place: string;
-  category: Category;
+  category: string;
   date: string;
   created_at: string;
+};
+
+type BudgetRow = {
+  category: string;
+  amount: number | string;
 };
 
 function formatDatabaseError(message: string, code?: string): string {
@@ -54,7 +65,7 @@ export async function getMoneyData(): Promise<MoneyDataResult> {
     redirect("/login");
   }
 
-  const [depositsRes, expensesRes] = await Promise.all([
+  const [depositsRes, expensesRes, budgetsRes] = await Promise.all([
     supabase
       .from(TABLES.wallets)
       .select("id, amount, note, created_at")
@@ -63,14 +74,20 @@ export async function getMoneyData(): Promise<MoneyDataResult> {
       .from(TABLES.expenses)
       .select("id, amount, place, category, date, created_at")
       .order("created_at", { ascending: false }),
+    supabase
+      .from(TABLES.budgets)
+      .select("category, amount")
+      .order("category", { ascending: true }),
   ]);
 
-  const queryError = depositsRes.error ?? expensesRes.error;
+  const queryError =
+    depositsRes.error ?? expensesRes.error ?? budgetsRes.error;
   if (queryError) {
     return {
       userEmail: user.email ?? "",
       deposits: [],
       expenses: [],
+      budgets: [],
       totalAdded: 0,
       totalSpent: 0,
       balance: 0,
@@ -99,6 +116,13 @@ export async function getMoneyData(): Promise<MoneyDataResult> {
     }),
   );
 
+  const budgets: CategoryBudget[] = (
+    (budgetsRes.data ?? []) as BudgetRow[]
+  ).map((row) => ({
+    category: row.category,
+    amount: Number(row.amount),
+  }));
+
   const totalAddedCents = deposits.reduce(
     (sum, item) => sum + toCents(item.amount),
     0,
@@ -112,6 +136,7 @@ export async function getMoneyData(): Promise<MoneyDataResult> {
     userEmail: user.email ?? "",
     deposits,
     expenses,
+    budgets,
     totalAdded: totalAddedCents / 100,
     totalSpent: totalSpentCents / 100,
     balance: (totalAddedCents - totalSpentCents) / 100,

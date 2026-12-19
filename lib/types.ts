@@ -6,6 +6,8 @@ export const CATEGORIES = [
   "Other",
 ] as const;
 
+export const BUDGET_CATEGORIES = ["Food", "Shopping", "Games", "Transport"] as const;
+
 export type Category = (typeof CATEGORIES)[number];
 
 export type Deposit = {
@@ -19,9 +21,14 @@ export type Expense = {
   id: string;
   amount: number;
   place: string;
-  category: Category;
+  category: string;
   date: string;
   createdAt: string;
+};
+
+export type CategoryBudget = {
+  category: string;
+  amount: number;
 };
 
 export type StoredData = {

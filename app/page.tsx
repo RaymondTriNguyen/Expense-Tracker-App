@@ -1,15 +1,30 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
+import { BalanceLineChart } from "@/components/BalanceLineChart";
 import { Card } from "@/components/Card";
+import { BudgetOverview } from "@/components/BudgetOverview";
+import { ExpensePieChart } from "@/components/ExpensePieChart";
 import { PageLoading } from "@/components/PageLoading";
 import { SetupNotice } from "@/components/SetupNotice";
 import { Stat } from "@/components/Stat";
 import { TransactionList } from "@/components/TransactionList";
 import { getMoneyData } from "@/lib/money-data";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, todayLocal } from "@/lib/money";
 
 async function DashboardView() {
-  const { balance, totalAdded, totalSpent, recentTransactions, setupError } =
+  await connection();
+  const {
+    balance,
+    totalAdded,
+    totalSpent,
+    recentTransactions,
+    deposits,
+    budgets,
+    expenses,
+    setupError,
+  } =
     await getMoneyData();
+  const referenceDate = todayLocal();
 
   return (
     <div className="space-y-5">
@@ -32,6 +47,15 @@ async function DashboardView() {
           <Stat label="Total spent" value={formatMoney(totalSpent)} tone="out" />
         </Card>
       </div>
+
+      <ExpensePieChart expenses={expenses} />
+      <BalanceLineChart deposits={deposits} expenses={expenses} />
+
+      <BudgetOverview
+        budgets={budgets}
+        expenses={expenses}
+        referenceDate={referenceDate}
+      />
 
       <Card>
         <h2 className="mb-4 text-sm font-medium text-zinc-500">Recent transactions</h2>

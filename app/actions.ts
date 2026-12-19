@@ -9,7 +9,10 @@ import {
 } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { TABLES } from "@/lib/supabase/tables";
-import { CATEGORIES, type Category } from "@/lib/types";
+import {
+  BUDGET_CATEGORIES,
+  CATEGORIES,
+} from "@/lib/types";
 
 export type ActionResult = {
   error: string | null;
@@ -50,7 +53,7 @@ export async function addDepositAction(input: {
 export async function addExpenseAction(input: {
   amount: number;
   place: string;
-  category: Category;
+  category: string;
   date: string;
 }): Promise<ActionResult> {
   const supabase = await createClient();
@@ -72,8 +75,28 @@ export async function addExpenseAction(input: {
     return { error: "Enter where you spent it." };
   }
 
-  if (!CATEGORIES.includes(input.category)) {
+  if (typeof input.category !== "string") {
     return { error: "Choose a valid category." };
+  }
+  const category = input.category.trim();
+  if (!category || category.length > 40) {
+    return { error: "Choose a valid category." };
+  }
+
+  if (!CATEGORIES.some((item) => item === category)) {
+    const { data: customCategory, error } = await supabase
+      .from(TABLES.budgets)
+      .select("category")
+      .eq("user_id", user.id)
+      .eq("category", category)
+      .maybeSingle();
+
+    if (error) {
+      return { error: error.message };
+    }
+    if (!customCategory) {
+      return { error: "Choose one of your saved expense categories." };
+    }
   }
 
   if (!input.date) {
@@ -107,9 +130,148 @@ export async function addExpenseAction(input: {
     user_id: user.id,
     amount: validAmount,
     place,
-    category: input.category,
+    category,
     date: input.date,
   });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/", "layout");
+  return { error: null };
+}
+
+export async function setCategoryBudgetAction(input: {
+  category: string;
+  amount: number;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Please sign in first." };
+  }
+
+  if (typeof input.category !== "string") {
+    return { error: "Enter a valid budget name." };
+  }
+  const category = input.category.trim();
+  if (!category || category.length > 40) {
+    return { error: "Enter a valid budget name." };
+  }
+
+  if (!BUDGET_CATEGORIES.some((item) => item === category)) {
+    const { data: existingBudget, error } = await supabase
+      .from(TABLES.budgets)
+      .select("category")
+      .eq("user_id", user.id)
+      .eq("category", category)
+      .maybeSingle();
+
+    if (error) {
+      return { error: error.message };
+    }
+    if (!existingBudget) {
+      return { error: "That custom budget no longer exists." };
+    }
+  }
+
+  const validAmount = parseAmount(String(input.amount));
+  if (validAmount === null) {
+    return { error: "Enter a budget greater than $0.00." };
+  }
+
+  const { error } = await supabase.from(TABLES.budgets).upsert(
+    {
+      user_id: user.id,
+      category,
+      amount: validAmount,
+    },
+    { onConflict: "user_id,category" },
+  );
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/", "layout");
+  return { error: null };
+}
+
+export async function addCustomCategoryBudgetAction(input: {
+  name: string;
+  amount: number;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Please sign in first." };
+  }
+
+  if (typeof input.name !== "string") {
+    return { error: "Enter a valid budget name." };
+  }
+  const category = input.name.trim();
+  if (!category || category.length > 40) {
+    return { error: "Enter a name between 1 and 40 characters." };
+  }
+  if (CATEGORIES.some((item) => item.toLowerCase() === category.toLowerCase())) {
+    return { error: "That name is already a built-in expense category." };
+  }
+
+  const validAmount = parseAmount(String(input.amount));
+  if (validAmount === null) {
+    return { error: "Enter a budget greater than $0.00." };
+  }
+
+  const { error } = await supabase.from(TABLES.budgets).insert({
+    user_id: user.id,
+    category,
+    amount: validAmount,
+  });
+
+  if (error) {
+    if (error.code === "23505") {
+      return { error: "A budget with that name already exists." };
+    }
+    return { error: error.message };
+  }
+
+  revalidatePath("/", "layout");
+  return { error: null };
+}
+
+export async function removeCategoryBudgetAction(
+  category: string,
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Please sign in first." };
+  }
+
+  if (typeof category !== "string") {
+    return { error: "Choose a valid category." };
+  }
+  const normalizedCategory = category.trim();
+  if (!normalizedCategory || normalizedCategory.length > 40) {
+    return { error: "Choose a valid category." };
+  }
+
+  const { error } = await supabase
+    .from(TABLES.budgets)
+    .delete()
+    .eq("category", normalizedCategory)
+    .eq("user_id", user.id);
 
   if (error) {
     return { error: error.message };

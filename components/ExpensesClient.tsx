@@ -8,21 +8,30 @@ import { ExpenseForm } from "@/components/ExpenseForm";
 import { ExpenseList } from "@/components/ExpenseList";
 import { Modal } from "@/components/Modal";
 import { SetupNotice } from "@/components/SetupNotice";
-import type { Expense } from "@/lib/types";
+import {
+  CATEGORIES,
+  type CategoryBudget,
+  type Expense,
+} from "@/lib/types";
 
 type ExpensesClientProps = {
   expenses: Expense[];
+  budgets: CategoryBudget[];
   balance: number;
   setupError: string | null;
 };
 
 export function ExpensesClient({
   expenses,
+  budgets,
   balance,
   setupError,
 }: ExpensesClientProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const customCategories = budgets
+    .map((budget) => budget.category)
+    .filter((category) => !CATEGORIES.some((item) => item === category));
 
   return (
     <div className="space-y-5">
@@ -56,6 +65,7 @@ export function ExpensesClient({
       <Modal title="New expense" open={open} onClose={() => setOpen(false)}>
         <ExpenseForm
           balance={balance}
+          customCategories={customCategories}
           onCancel={() => setOpen(false)}
           onAdd={async (input) => {
             const result = await addExpenseAction(input);

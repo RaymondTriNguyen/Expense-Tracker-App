@@ -8,6 +8,7 @@ const links = [
   { href: "/", label: "Dashboard" },
   { href: "/wallet", label: "Wallet" },
   { href: "/expenses", label: "Expenses" },
+  { href: "/budgets", label: "Budgets" },
 ];
 
 export function Navbar() {

@@ -1,13 +1,16 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { ExpensesClient } from "@/components/ExpensesClient";
 import { PageLoading } from "@/components/PageLoading";
 import { getMoneyData } from "@/lib/money-data";
 
 async function ExpensesView() {
-  const { expenses, balance, setupError } = await getMoneyData();
+  await connection();
+  const { expenses, budgets, balance, setupError } = await getMoneyData();
   return (
     <ExpensesClient
       expenses={expenses}
+      budgets={budgets}
       balance={balance}
       setupError={setupError}
     />

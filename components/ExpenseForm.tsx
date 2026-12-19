@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { AlertBanner, fieldInputClass } from "@/components/AlertBanner";
-import { CATEGORIES, type Category } from "@/lib/types";
+import { CATEGORIES } from "@/lib/types";
 import {
   formatMoney,
   getExpenseBalanceError,
@@ -12,10 +12,11 @@ import {
 
 type ExpenseFormProps = {
   balance: number;
+  customCategories: string[];
   onAdd: (input: {
     amount: number;
     place: string;
-    category: Category;
+    category: string;
     date: string;
   }) => Promise<{ error: string | null }>;
   onCancel: () => void;
@@ -27,10 +28,15 @@ type FieldErrors = {
   date?: string;
 };
 
-export function ExpenseForm({ balance, onAdd, onCancel }: ExpenseFormProps) {
+export function ExpenseForm({
+  balance,
+  customCategories,
+  onAdd,
+  onCancel,
+}: ExpenseFormProps) {
   const [amount, setAmount] = useState("");
   const [place, setPlace] = useState("");
-  const [category, setCategory] = useState<Category>("Food");
+  const [category, setCategory] = useState<string>("Food");
   const [date, setDate] = useState(todayLocal);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState("");
@@ -193,11 +199,16 @@ export function ExpenseForm({ balance, onAdd, onCancel }: ExpenseFormProps) {
         </span>
         <select
           value={category}
-          onChange={(event) => setCategory(event.target.value as Category)}
+          onChange={(event) => setCategory(event.target.value)}
           disabled={pending}
           className={fieldInputClass(false)}
         >
           {CATEGORIES.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+          {customCategories.map((item) => (
             <option key={item} value={item}>
               {item}
             </option>
